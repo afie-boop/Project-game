@@ -26,7 +26,6 @@ sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 scene.add(sun);
 
-// Empty grey baseplate with a one-unit square grid.
 const baseplate = new THREE.Mesh(
   new THREE.BoxGeometry(20, 0.2, 20),
   new THREE.MeshStandardMaterial({ color: "#85898e", roughness: 0.95 })
@@ -47,6 +46,46 @@ controls.enableDamping = true;
 controls.minDistance = 3.2;
 controls.maxDistance = 18;
 controls.maxPolarAngle = Math.PI * 0.49;
+
+// Touch joystick UI: drag the knob and it springs back to the centre.
+const joystick = document.querySelector("#joystick");
+const stick = document.querySelector("#stick");
+let joystickPointer = null;
+
+joystick.addEventListener("pointerdown", event => {
+  joystickPointer = event.pointerId;
+  joystick.setPointerCapture(event.pointerId);
+  moveStick(event);
+});
+joystick.addEventListener("pointermove", event => {
+  if (event.pointerId === joystickPointer) moveStick(event);
+});
+function moveStick(event) {
+  const rect = joystick.getBoundingClientRect();
+  const dx = event.clientX - (rect.left + rect.width / 2);
+  const dy = event.clientY - (rect.top + rect.height / 2);
+  const limit = rect.width * 0.31;
+  const distance = Math.hypot(dx, dy);
+  const scale = distance > limit ? limit / distance : 1;
+  stick.style.transform = `translate(${dx * scale}px, ${dy * scale}px)`;
+}
+function resetStick(event) {
+  if (event.pointerId !== joystickPointer) return;
+  joystickPointer = null;
+  stick.style.transform = "translate(0, 0)";
+}
+joystick.addEventListener("pointerup", resetStick);
+joystick.addEventListener("pointercancel", resetStick);
+joystick.addEventListener("lostpointercapture", () => {
+  joystickPointer = null;
+  stick.style.transform = "translate(0, 0)";
+});
+
+const jumpButton = document.querySelector("#jump");
+jumpButton.addEventListener("pointerdown", () => jumpButton.classList.add("pressed"));
+for (const eventName of ["pointerup", "pointercancel", "pointerleave"]) {
+  jumpButton.addEventListener(eventName, () => jumpButton.classList.remove("pressed"));
+}
 
 function animate() {
   requestAnimationFrame(animate);
