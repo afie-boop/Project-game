@@ -28,14 +28,20 @@ sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 scene.add(sun);
 
-const floor = new THREE.Mesh(
-  new THREE.CircleGeometry(5, 80),
-  new THREE.MeshStandardMaterial({ color: "#789b78", roughness: 1 })
+// Large, empty grey baseplate with one-unit square grid.
+const baseplate = new THREE.Mesh(
+  new THREE.BoxGeometry(20, 0.2, 20),
+  new THREE.MeshStandardMaterial({ color: "#85898e", roughness: 0.95 })
 );
-floor.rotation.x = -Math.PI / 2;
-floor.position.y = -0.015;
-floor.receiveShadow = true;
-scene.add(floor);
+baseplate.position.y = -0.12;
+baseplate.receiveShadow = true;
+scene.add(baseplate);
+
+const grid = new THREE.GridHelper(20, 20, "#555a60", "#686d73");
+grid.position.y = -0.018;
+grid.material.transparent = true;
+grid.material.opacity = 0.72;
+scene.add(grid);
 
 const character = createCharacter();
 character.position.y = 0;
