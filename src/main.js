@@ -47,7 +47,24 @@ controls.minDistance = 3.2;
 controls.maxDistance = 18;
 controls.maxPolarAngle = Math.PI * 0.49;
 
-// Touch joystick UI: drag the knob and it springs back to the centre.
+// Request fullscreen and landscape lock where the browser supports it.
+document.querySelector("#landscape-start").addEventListener("click", async () => {
+  try {
+    if (!document.fullscreenElement && app.requestFullscreen) {
+      await app.requestFullscreen();
+    }
+  } catch (error) {
+    console.info("Fullscreen is not available in this browser.", error);
+  }
+  try {
+    if (screen.orientation?.lock) await screen.orientation.lock("landscape");
+  } catch (error) {
+    console.info("Landscape lock is not supported; portrait mode remains blocked.", error);
+  }
+  resizeRenderer();
+});
+
+// Touch joystick UI.
 const joystick = document.querySelector("#joystick");
 const stick = document.querySelector("#stick");
 let joystickPointer = null;
@@ -87,15 +104,15 @@ for (const eventName of ["pointerup", "pointercancel", "pointerleave"]) {
   jumpButton.addEventListener(eventName, () => jumpButton.classList.remove("pressed"));
 }
 
+function resizeRenderer() {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+}
 function animate() {
   requestAnimationFrame(animate);
   controls.update();
   renderer.render(scene, camera);
 }
 animate();
-
-addEventListener("resize", () => {
-  camera.aspect = innerWidth / innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
-});
+addEventListener("resize", resizeRenderer);
