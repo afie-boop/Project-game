@@ -81,27 +81,27 @@ export function createCharacter() {
   sphere(body, "left-ear", [-0.335, -0.01, 2.20], [0.075, 0.085, 0.12], M.skin);
   sphere(body, "right-ear", [0.335, -0.01, 2.20], [0.075, 0.085, 0.12], M.skin);
   sphere(body, "hair-cap", [0, 0.015, 2.47], [0.35, 0.29, 0.22], M.hair, 40);
-  sphere(body, "fringe", [0, -0.235, 2.42], [0.26, 0.09, 0.13], M.hair);
+  sphere(body, "fringe", [0, 0.235, 2.42], [0.26, 0.09, 0.13], M.hair);
   for (let i = 0; i < 4; i++) {
     const x = -0.19 + i * 0.125;
-    sphere(body, "hair-lock-" + i, [x, -0.235, 2.43], [0.10, 0.10, 0.13], M.hair, 24);
+    sphere(body, "hair-lock-" + i, [x, 0.235, 2.43], [0.10, 0.10, 0.13], M.hair, 24);
   }
 
-  // Expressive eyes, nose and smile. Face points toward -Z? Front is negative Y.
+  // Expressive eyes, nose and smile. Face points toward +Z, the camera-facing side.
   for (const [side, x] of [["left", -0.13], ["right", 0.13]]) {
-    sphere(body, side + "-eye-white", [x, -0.278, 2.245], [0.075, 0.035, 0.095], M.eye);
-    sphere(body, side + "-iris", [x, -0.311, 2.24], [0.04, 0.022, 0.055], M.iris);
-    sphere(body, side + "-pupil", [x, -0.329, 2.24], [0.021, 0.012, 0.032], M.pupil);
-    sphere(body, side + "-eye-glint", [x - 0.012, -0.341, 2.263], [0.01, 0.008, 0.013], M.eye, 16);
+    sphere(body, side + "-eye-white", [x, 0.278, 2.245], [0.075, 0.035, 0.095], M.eye);
+    sphere(body, side + "-iris", [x, 0.311, 2.24], [0.04, 0.022, 0.055], M.iris);
+    sphere(body, side + "-pupil", [x, 0.329, 2.24], [0.021, 0.012, 0.032], M.pupil);
+    sphere(body, side + "-eye-glint", [x - 0.012, 0.341, 2.263], [0.01, 0.008, 0.013], M.eye, 16);
   }
-  sphere(body, "nose", [0, -0.302, 2.16], [0.045, 0.055, 0.055], M.skin);
-  sphere(body, "smile", [0, -0.277, 2.095], [0.075, 0.018, 0.018], M.mouth);
+  sphere(body, "nose", [0, 0.302, 2.16], [0.045, 0.055, 0.055], M.skin);
+  sphere(body, "smile", [0, 0.277, 2.095], [0.075, 0.018, 0.018], M.mouth);
 
   // Hoodie drawstrings and front pocket
   for (const x of [-0.055, 0.055]) {
-    capsule(body, "drawstring", [x, -0.235, 1.72], [x, -0.245, 1.53], 0.009, M.eye);
+    capsule(body, "drawstring", [x, 0.235, 1.72], [x, 0.245, 1.53], 0.009, M.eye);
   }
-  sphere(body, "hoodie-pocket", [0, -0.238, 1.35], [0.22, 0.025, 0.10], M.hoodieDark);
+  sphere(body, "hoodie-pocket", [0, 0.238, 1.35], [0.22, 0.025, 0.10], M.hoodieDark);
 
   // Pivot groups for simple procedural movement
   const leftLeg = new THREE.Group();
