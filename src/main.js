@@ -47,21 +47,19 @@ controls.minDistance = 3.2;
 controls.maxDistance = 18;
 controls.maxPolarAngle = Math.PI * 0.49;
 
-// Request fullscreen and landscape lock where the browser supports it.
-document.querySelector("#landscape-start").addEventListener("click", async () => {
-  try {
-    if (!document.fullscreenElement && app.requestFullscreen) {
-      await app.requestFullscreen();
-    }
-  } catch (error) {
-    console.info("Fullscreen is not available in this browser.", error);
-  }
+// Automatically request landscape orientation. Browsers may allow this in an
+// installed fullscreen PWA; ordinary browser tabs can reject it by design.
+async function requestLandscapeLock() {
   try {
     if (screen.orientation?.lock) await screen.orientation.lock("landscape");
-  } catch (error) {
-    console.info("Landscape lock is not supported; portrait mode remains blocked.", error);
+  } catch {
+    // The manifest below still requests landscape when installed as a PWA.
   }
-  resizeRenderer();
+}
+requestLandscapeLock();
+document.addEventListener("fullscreenchange", requestLandscapeLock);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) requestLandscapeLock();
 });
 
 // Touch joystick UI.
