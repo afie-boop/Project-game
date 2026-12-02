@@ -1,0 +1,9 @@
+{
+  "name": "Project Game",
+  "short_name": "Project Game",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#a9c7d8",
+  "theme_color": "#85898e"
+}
