@@ -68,6 +68,17 @@ player.add(characterRig);
 let playerReady = false;
 let movementBlend = 0;
 let animationTime = 0;
+let mixer = null;
+let idleAction = null;
+let walkAction = null;
+let jumpAction = null;
+let activeAction = null;
+function playAction(nextAction) {
+  if (!nextAction || activeAction === nextAction) return;
+  nextAction.reset().play();
+  if (activeAction) nextAction.crossFadeFrom(activeAction, 0.2, true);
+  activeAction = nextAction;
+}
 new GLTFLoader().load(
   "/models/DARK_KNIGHT.glb",
   gltf => {
@@ -86,6 +97,18 @@ new GLTFLoader().load(
       }
     });
     characterRig.add(model);
+    if (gltf.animations?.length) {
+      mixer = new THREE.AnimationMixer(model);
+      const findClip = pattern => gltf.animations.find(clip => pattern.test(clip.name));
+      const idleClip = findClip(/idle|stand|breath/i);
+      const walkClip = findClip(/walk|run|move/i);
+      const jumpClip = findClip(/jump|air/i);
+      if (idleClip) idleAction = mixer.clipAction(idleClip);
+      if (walkClip) walkAction = mixer.clipAction(walkClip);
+      if (jumpClip) jumpAction = mixer.clipAction(jumpClip);
+      if (idleAction) playAction(idleAction);
+      else if (walkAction) playAction(walkAction);
+    }
     playerReady = true;
     controls.target.set(0, 0.8, 0);
   },
@@ -182,7 +205,15 @@ function updatePlayer(delta) {
     }
   }
 
-  // Procedural full-body animation: idle breathing, walk bounce/sway and jump lean.
+  // Prefer the model's real skeletal clips when available.
+  if (mixer) {
+    mixer.update(delta);
+    if (!grounded && jumpAction) playAction(jumpAction);
+    else if (isMoving && walkAction) playAction(walkAction);
+    else if (!isMoving && idleAction) playAction(idleAction);
+  }
+
+  // Procedural fallback for models without embedded skeletal animations.
   const walkBob = Math.abs(Math.sin(animationTime * 10.5)) * 0.075 * movementBlend;
   const idleBreath = Math.sin(animationTime * 2.2) * 0.018 * (1 - movementBlend);
   characterRig.position.y = walkBob + idleBreath;
