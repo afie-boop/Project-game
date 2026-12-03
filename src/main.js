@@ -63,7 +63,11 @@ document.addEventListener("visibilitychange", () => {
 // Load the optimized Dark Knight model from public/models.
 const player = new THREE.Group();
 scene.add(player);
+const characterRig = new THREE.Group();
+player.add(characterRig);
 let playerReady = false;
+let movementBlend = 0;
+let animationTime = 0;
 new GLTFLoader().load(
   "/models/DARK_KNIGHT.glb",
   gltf => {
@@ -81,7 +85,7 @@ new GLTFLoader().load(
         object.receiveShadow = true;
       }
     });
-    player.add(model);
+    characterRig.add(model);
     playerReady = true;
     controls.target.set(0, 0.8, 0);
   },
@@ -158,7 +162,10 @@ function updatePlayer(delta) {
   direction.set(0, 0, 0)
     .addScaledVector(right, moveInput.x)
     .addScaledVector(cameraForward, -moveInput.y);
-  if (direction.lengthSq() > 0.01) {
+  const isMoving = direction.lengthSq() > 0.01;
+  movementBlend = THREE.MathUtils.damp(movementBlend, isMoving ? 1 : 0, 10, delta);
+  animationTime += delta;
+  if (isMoving) {
     direction.normalize();
     player.position.addScaledVector(direction, 3.4 * delta);
     player.rotation.y = Math.atan2(direction.x, direction.z);
@@ -174,6 +181,16 @@ function updatePlayer(delta) {
       grounded = true;
     }
   }
+
+  // Procedural full-body animation: idle breathing, walk bounce/sway and jump lean.
+  const walkBob = Math.abs(Math.sin(animationTime * 10.5)) * 0.075 * movementBlend;
+  const idleBreath = Math.sin(animationTime * 2.2) * 0.018 * (1 - movementBlend);
+  characterRig.position.y = walkBob + idleBreath;
+  characterRig.rotation.z =
+    Math.sin(animationTime * 5.25) * 0.045 * movementBlend +
+    Math.sin(animationTime * 1.6) * 0.018 * (1 - movementBlend);
+  const jumpLean = grounded ? 0 : THREE.MathUtils.clamp(verticalVelocity * -0.035, -0.16, 0.16);
+  characterRig.rotation.x = THREE.MathUtils.damp(characterRig.rotation.x, jumpLean, 8, delta);
 }
 
 function resizeRenderer() {
