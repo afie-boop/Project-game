@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import "./style.css";
 
 const app = document.querySelector("#app");
@@ -41,20 +42,17 @@ grid.material.opacity = 0.72;
 scene.add(grid);
 
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.target.set(0, 0, 0);
+controls.target.set(0, 0.8, 0);
 controls.enableDamping = true;
 controls.minDistance = 3.2;
 controls.maxDistance = 18;
 controls.maxPolarAngle = Math.PI * 0.49;
 
-// Automatically request landscape orientation. Browsers may allow this in an
-// installed fullscreen PWA; ordinary browser tabs can reject it by design.
+// Landscape is requested automatically; browser support depends on fullscreen/PWA mode.
 async function requestLandscapeLock() {
   try {
     if (screen.orientation?.lock) await screen.orientation.lock("landscape");
-  } catch {
-    // The manifest below still requests landscape when installed as a PWA.
-  }
+  } catch {}
 }
 requestLandscapeLock();
 document.addEventListener("fullscreenchange", requestLandscapeLock);
@@ -62,10 +60,40 @@ document.addEventListener("visibilitychange", () => {
   if (!document.hidden) requestLandscapeLock();
 });
 
-// Touch joystick UI.
+// Load the optimized Dark Knight model from public/models.
+const player = new THREE.Group();
+scene.add(player);
+let playerReady = false;
+new GLTFLoader().load(
+  "/models/DARK_KNIGHT.glb",
+  gltf => {
+    const model = gltf.scene;
+    model.updateMatrixWorld(true);
+    const bounds = new THREE.Box3().setFromObject(model);
+    const size = bounds.getSize(new THREE.Vector3());
+    const center = bounds.getCenter(new THREE.Vector3());
+    const scale = 1.8 / Math.max(size.y, 0.001);
+    model.scale.setScalar(scale);
+    model.position.set(-center.x * scale, -bounds.min.y * scale, -center.z * scale);
+    model.traverse(object => {
+      if (object.isMesh) {
+        object.castShadow = true;
+        object.receiveShadow = true;
+      }
+    });
+    player.add(model);
+    playerReady = true;
+    controls.target.set(0, 0.8, 0);
+  },
+  undefined,
+  error => console.error("Could not load /models/DARK_KNIGHT.glb", error)
+);
+
+// Touch joystick: normalized input is also used for player movement.
 const joystick = document.querySelector("#joystick");
 const stick = document.querySelector("#stick");
 let joystickPointer = null;
+const moveInput = new THREE.Vector2();
 
 joystick.addEventListener("pointerdown", event => {
   joystickPointer = event.pointerId;
@@ -82,24 +110,70 @@ function moveStick(event) {
   const limit = rect.width * 0.31;
   const distance = Math.hypot(dx, dy);
   const scale = distance > limit ? limit / distance : 1;
-  stick.style.transform = `translate(${dx * scale}px, ${dy * scale}px)`;
+  const x = dx * scale;
+  const y = dy * scale;
+  stick.style.transform = `translate(${x}px, ${y}px)`;
+  moveInput.set(x / limit, y / limit);
 }
 function resetStick(event) {
   if (event.pointerId !== joystickPointer) return;
   joystickPointer = null;
+  moveInput.set(0, 0);
   stick.style.transform = "translate(0, 0)";
 }
 joystick.addEventListener("pointerup", resetStick);
 joystick.addEventListener("pointercancel", resetStick);
 joystick.addEventListener("lostpointercapture", () => {
   joystickPointer = null;
+  moveInput.set(0, 0);
   stick.style.transform = "translate(0, 0)";
 });
 
+// Jump button with a simple gravity arc.
 const jumpButton = document.querySelector("#jump");
-jumpButton.addEventListener("pointerdown", () => jumpButton.classList.add("pressed"));
+let verticalVelocity = 0;
+let grounded = true;
+jumpButton.addEventListener("pointerdown", () => {
+  jumpButton.classList.add("pressed");
+  if (playerReady && grounded) {
+    verticalVelocity = 5.2;
+    grounded = false;
+  }
+});
 for (const eventName of ["pointerup", "pointercancel", "pointerleave"]) {
   jumpButton.addEventListener(eventName, () => jumpButton.classList.remove("pressed"));
+}
+
+const clock = new THREE.Clock();
+const forward = new THREE.Vector3();
+const right = new THREE.Vector3();
+const direction = new THREE.Vector3();
+const cameraForward = new THREE.Vector3();
+function updatePlayer(delta) {
+  if (!playerReady) return;
+  camera.getWorldDirection(cameraForward);
+  cameraForward.y = 0;
+  cameraForward.normalize();
+  right.crossVectors(cameraForward, new THREE.Vector3(0, 1, 0)).normalize();
+  direction.set(0, 0, 0)
+    .addScaledVector(right, moveInput.x)
+    .addScaledVector(cameraForward, -moveInput.y);
+  if (direction.lengthSq() > 0.01) {
+    direction.normalize();
+    player.position.addScaledVector(direction, 3.4 * delta);
+    player.rotation.y = Math.atan2(direction.x, direction.z);
+  }
+  player.position.x = THREE.MathUtils.clamp(player.position.x, -9.3, 9.3);
+  player.position.z = THREE.MathUtils.clamp(player.position.z, -9.3, 9.3);
+  if (!grounded) {
+    verticalVelocity -= 12 * delta;
+    player.position.y += verticalVelocity * delta;
+    if (player.position.y <= 0) {
+      player.position.y = 0;
+      verticalVelocity = 0;
+      grounded = true;
+    }
+  }
 }
 
 function resizeRenderer() {
@@ -109,6 +183,8 @@ function resizeRenderer() {
 }
 function animate() {
   requestAnimationFrame(animate);
+  const delta = Math.min(clock.getDelta(), 0.05);
+  updatePlayer(delta);
   controls.update();
   renderer.render(scene, camera);
 }
